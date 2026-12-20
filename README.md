@@ -190,3 +190,9 @@ AX 层面**无法区分**聊天面板里某条消息是"我方"还是"对方"发
 
 这两项可在未来通过 `AXPosition.x`（左右对齐）判断发送方来彻底解决，但需要更深的
 AX 结构解析。
+
+---
+
+## 许可 / License
+
+MITNC-1.0 © 2026 Marion Liew. SPDX: `LicenseRef-MITNC-1.0`. See [LICENSE](LICENSE).
