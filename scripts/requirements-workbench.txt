@@ -1,0 +1,7 @@
+# Workbench-only dependencies; use Python 3.12 on macOS.
+atomacos==3.3.0
+pyobjc-core==12.1
+pyobjc-framework-Cocoa==12.1
+pyobjc-framework-Quartz==12.1
+pyobjc-framework-ApplicationServices==12.1
+pyobjc-framework-CoreText==12.1

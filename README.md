@@ -2,6 +2,16 @@
 
 基于 macOS 辅助功能 API，直接监听企业微信客户端未读消息并自动回复。
 
+## 手动运行工作台线索
+
+工作台线索的顺序和停止规则由 `wecom/workbench_leads.py` 定义：先生日祝福，再出行提醒。确认发送后回到列表再读，不翻页。若在粘贴前确认跳转超时且仍在线索详情，本轮跳过该条并返回列表，选择下一条身份已核验的待处理线索；跳过不等于已处理。其他错误、身份重复或发送未确认时停止。该模块是调度逻辑，未接入常驻服务。
+
+手动入口为 `scripts/workbench_leads.py`，桌面步骤在 `wecom/workbench_desktop/`。从仓库根目录运行 `.venv/bin/python -m scripts.workbench_leads` 做只读预检；实际发送须加 `--send`，出行提醒话术从 `scripts/workbench.toml` 读取。安装、运行及中断处理见 [macOS 工作台使用说明](scripts/WORKBENCH.md)。每轮只处理当前待处理列表，不翻页，也不查询历史积压。
+
+某类筛选失败时仍尝试另一类，但批次以非零状态退出，并报告筛选失败的类别和已核实发送数。
+
+返回列表前若企微未切到前台，脚本会重新激活企微并最多重试两次，只重试导航。中断后重新运行同一命令会读取本批断点（`~/Library/Caches/wechat-autoreply/workbench-checkpoint.json`）；已核实发送或已跳过的条目不会重跑。若断点存在 `pending`，先人工核对，脚本不会自动重发。断点不追溯旧版本的批次。
+
 ## 安装（新机器首次使用）
 
 1. clone 本仓库
