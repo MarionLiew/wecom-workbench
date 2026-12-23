@@ -44,5 +44,6 @@ def check():
 
 
 def check_checkpoint(state):
-    if 'pending' in load_checkpoint(state / 'workbench-checkpoint.json').values():
-        raise RuntimeError('上次有未确认发送，请先核对会话，不要删除断点后盲目重跑。')
+    pending = sum(1 for status in load_checkpoint(state / 'workbench-checkpoint.json').values() if status == 'pending')
+    if pending:
+        print(f'提示：检测到 {pending} 条历史未确认发送（pending），将自动跳过且不重发，需人工核对。', flush=True)

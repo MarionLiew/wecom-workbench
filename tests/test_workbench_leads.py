@@ -73,11 +73,21 @@ class WorkbenchQueueTests(unittest.TestCase):
                                          next_row=next_row, checkpoint=state), 2)
         self.assertEqual(state, {'b1': 'sent', 'b2': 'skipped', 't1': 'sent'})
 
-    def test_unknown_previous_send_blocks_resume(self):
+    def test_unknown_previous_send_is_skipped_without_resend(self):
         q = Queue()
-        with self.assertRaisesRegex(RuntimeError, '未确认'):
-            process_pending(q.select, q.head, q.send, q.back, checkpoint={'b1': 'pending'})
-        self.assertEqual(q.events, [])
+        state = {'b1': 'pending'}
+        def send(kind, lead):
+            q.events.append(('send', kind, lead))
+            q.rows[kind].remove(lead)
+            return True
+        def next_row(excluded):
+            return next((row for row in q.rows[q.kind] if row not in excluded), None)
+        self.assertEqual(process_pending(q.select, q.head, send, q.back,
+                                         next_row=next_row, checkpoint=state), 2)
+        self.assertEqual(state['b1'], 'pending')
+        self.assertEqual(state['b2'], 'sent')
+        self.assertEqual(state['t1'], 'sent')
+        self.assertFalse(any(event[0] == 'send' and event[2] == 'b1' for event in q.events))
 
     def test_navigation_retry_does_not_replay_send(self):
         from wecom.workbench_leads import recover_navigation
@@ -118,6 +128,22 @@ class WorkbenchQueueTests(unittest.TestCase):
         q.advance = False
         with self.assertRaisesRegex(RuntimeError, '首条未变化'):
             process_pending(q.select, q.head, q.send, q.back)
+
+    def test_limit_stops_after_requested_verified_sends_and_returns(self):
+        q = Queue()
+        self.assertEqual(process_pending(q.select, q.head, q.send, q.back, limit=1), 1)
+        self.assertEqual(q.events, [('filter', '生日祝福'), ('send', '生日祝福', 'b1'), ('back',)])
+
+    def test_limit_counts_skipped_attempts(self):
+        from wecom.workbench_leads import SKIP_BEFORE_SEND
+        q = Queue()
+        def send(kind, lead):
+            q.events.append(('send', kind, lead))
+            return SKIP_BEFORE_SEND
+        def next_row(excluded):
+            return next((row for row in q.rows[q.kind] if row not in excluded), None)
+        self.assertEqual(process_pending(q.select, q.head, send, q.back, next_row=next_row, limit=1), 0)
+        self.assertEqual(q.events, [('filter', '生日祝福'), ('send', '生日祝福', 'b1'), ('back',)])
         self.assertEqual(len(q.events), 3)
 
     def test_unconfirmed_send_stops_before_next_action(self):

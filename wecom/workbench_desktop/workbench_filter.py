@@ -17,8 +17,8 @@ def required_chips(kind):
 
 def run(nodes, label, click, attr, walk):
     target = os.environ['LEAD_FILTER']
-    if target not in LEAD_TYPES:
-        raise ValueError('只允许生日祝福和出行提醒')
+    if target not in (*LEAD_TYPES, '全部'):
+        raise ValueError('只允许生日祝福、出行提醒或全部')
     settings = json.loads(os.environ.get('WORKBENCH_FILTERS', '{}'))
 
     def classes(e):

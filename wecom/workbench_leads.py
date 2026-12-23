@@ -55,7 +55,7 @@ def wait_chat_transition(ready, original_dialog_open, retry_confirm):
         if original_dialog_open():
             retry_confirm()
             return wait_ready(ready, timeout=8)
-        return wait_ready(ready, timeout=20)
+        return wait_ready(ready, timeout=8)
 
 
 def wait_pending_mount(check):
@@ -73,24 +73,25 @@ def recover_navigation(back, reactivate):
             reactivate()
 
 
-def process_pending(select, head, send, back, *, next_row=None, checkpoint=None, save=None):
+def process_pending(select, head, send, back, *, next_row=None, checkpoint=None, save=None, limit=None, lead_types=LEAD_TYPES):
     """Drain verified heads. None means a verified empty filtered list.
 
     The caller must provide stable lead identities, verify the recipient and
     message on send, and verify navigation/filter state on select and back.
     Unexpected or unreadable UI must raise, not masquerade as an empty list.
     """
+    if limit is not None and limit < 1:
+        raise ValueError('limit 必须是大于等于 1 的整数')
     state = {} if checkpoint is None else checkpoint
-    if any(status not in ('sent', 'skipped') for status in state.values()):
-        raise RuntimeError('上次有未确认发送，请先核对会话再续跑')
     def record(lead, status):
         state[lead] = status
         if save is not None:
             save(state)
     sent = {lead for lead,status in state.items() if status == 'sent'}
+    attempts = 0
     excluded = set(state)
     unfiltered = []
-    for kind in LEAD_TYPES:
+    for kind in lead_types:
         skipped = set()
         if select(kind) is False:
             unfiltered.append(kind)
@@ -100,6 +101,7 @@ def process_pending(select, head, send, back, *, next_row=None, checkpoint=None,
             if not lead or lead in sent or lead in excluded:
                 raise RuntimeError('首条未变化或重复出现')
             record(lead, 'pending')
+            attempts += 1
             result = send(kind, lead)
             if result is SKIP_BEFORE_SEND and next_row is not None:
                 if lead in skipped:
@@ -108,13 +110,18 @@ def process_pending(select, head, send, back, *, next_row=None, checkpoint=None,
                 excluded.add(lead)
                 record(lead, 'skipped')
                 back()
+                if limit is not None and attempts >= limit:
+                    return len(sent)
                 lead = next_row(excluded)
                 continue
             if result is not True:
                 raise RuntimeError('发送结果未确认')
             sent.add(lead)
+            excluded.add(lead)
             record(lead, 'sent')
             back()
+            if limit is not None and attempts >= limit:
+                return len(sent)
             lead = next_row(excluded) if excluded and next_row is not None else head()
     if unfiltered:
         raise IncompleteBatchError(f'本轮未完成：筛选失败：{"、".join(unfiltered)}；累计核实发送 {len(sent)}')

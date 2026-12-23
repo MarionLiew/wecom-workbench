@@ -1,8 +1,32 @@
-# 企业微信自动回复（Mac 桌面端方案）
+# 企业微信桌面操作工具（macOS）
 
-基于 macOS 辅助功能 API，直接监听企业微信客户端未读消息并自动回复。
+项目的核心是通过 macOS 辅助功能 API 操作企业微信客户端。当前重心是**工作台手动发线索**（[macOS 工作台使用说明](scripts/WORKBENCH.md)）；**自动回复守护进程目前暂未启用，后续再维护**。
 
-## 手动运行工作台线索
+## 快速开始（工作台手动发线索）
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r scripts/requirements-workbench.txt
+.venv/bin/python -m scripts.workbench_leads          # 只读预检
+.venv/bin/python -m scripts.workbench_leads --send   # 实际发送
+```
+
+详细参数（`--kind` / `--limit` / `--today` / `--crowd` / `--urgency`）、配置样例（`scripts/workbench.example.toml`）、断点与耗时日志说明见 [scripts/WORKBENCH.md](scripts/WORKBENCH.md)。
+
+## 维护与排查入口
+
+人和 Agent 修改项目时遵循 [AGENTS.md](AGENTS.md) 的模块归属与交付约定。目录检查：`python3 tests/test_repository_layout.py`。
+
+`scripts/diagnostics/` 放企微排查脚本；从仓库根目录用模块名运行，例如 `.venv/bin/python -m scripts.diagnostics.dump_ax_tree`。输出可能包含客户消息，分享前请脱敏。`scripts/experiments/` 保存历史点击实验，可能改变当前会话，不属于服务启动流程，不要批量执行。
+
+| 现象 | 先看哪里 |
+| --- | --- |
+| 企微升级后找不到会话或消息区域 | `wecom/selectors.py` 定义控件识别规则；`wecom/ax_tree.py` 只负责遍历控件树 |
+| 控件找到了，但桌面动作没有生效 | `wecom/desktop_driver.py`；会话切换与结果检查还在 `wecom/mac_watcher.py` |
+| 回复内容不对 | 先区分生成路径：企微原生面板看 `wecom/ai_panel.py`，本地回复引擎看 `reply/` |
+| 线索未处理或记录不符 | 从 `wecom/mac_watcher.py` 的线索流程追到 `storage/leads_log.py`，不要先重跑发送 |
+
+新增功能时，先区分「怎样操作企微」与「业务上该不该操作」。前者应能被不同流程复用；客户筛选、去重和发送条件属于业务流程，不放进通用控件选择器。
 
 工作台线索的顺序和停止规则由 `wecom/workbench_leads.py` 定义：先生日祝福，再出行提醒。确认发送后回到列表再读，不翻页。若在粘贴前确认跳转超时且仍在线索详情，本轮跳过该条并返回列表，选择下一条身份已核验的待处理线索；跳过不等于已处理。其他错误、身份重复或发送未确认时停止。该模块是调度逻辑，未接入常驻服务。
 
@@ -27,6 +51,8 @@
 
 双击 `start.command`，浏览器自动打开管理界面（`http://localhost:8501`）。
 在管理界面里启停守护进程、改规则、看消息日志、改高级设置。
+
+经营线索的常驻发送已取消（2026-11）：`com.marionliew.wechat-autoreply` 的 launchd 任务已 bootout，`~/Library/LaunchAgents/com.marionliew.wechat-autoreply.plist` 已改名为 `.disabled-20261125`，登录后不会再自启，也不存在并发的发送器。线索改由 `scripts/workbench_leads.py` 手动批量处理；发送成功会写入 `storage/leads_sent.jsonl`。需要恢复常驻服务时运行 `bash scripts/launchd/install_launchd.sh install`。
 
 ## 调试日志
 

@@ -25,7 +25,7 @@ class WorkbenchCliTests(unittest.TestCase):
             config.write_text('travel_template = "同事的出行话术"\n', encoding='utf-8')
             with patch.object(workbench_leads, 'preflight'), patch.object(workbench_run, 'run_batch') as run:
                 workbench_leads.main(['--send', '--config', str(config)])
-        run.assert_called_once_with('同事的出行话术', crowds=(), today=False, urgency=())
+        run.assert_called_once_with('同事的出行话术', crowds=(), today=False, urgency=(), limit=None, kinds=())
 
     def test_filter_arguments_reach_batch(self):
         from wecom.workbench_desktop import workbench_run
@@ -33,4 +33,4 @@ class WorkbenchCliTests(unittest.TestCase):
         with patch.object(workbench_leads, 'load_travel_template', return_value='测试话术'), \
              patch.object(workbench_leads, 'preflight'), patch.object(workbench_run, 'run_batch') as run:
             workbench_leads.main(['--send', '--crowd', 'A', 'C', '-today', '--urgency', '紧急', '特急'])
-        run.assert_called_once_with('测试话术', crowds=('A', 'C'), today=True, urgency=('紧急', '特急'))
+        run.assert_called_once_with('测试话术', crowds=('A', 'C'), today=True, urgency=('紧急', '特急'), limit=None, kinds=())
