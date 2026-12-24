@@ -20,8 +20,9 @@ def stop_before_enter(reason):
  # 回车之前失败 = 消息没发出去，父进程可以跳过这条线索继续下一条
  print('未发送：'+reason,flush=True)
  raise SystemExit(PRE_ENTER_EXIT)
+from wecom.workbench_desktop.preflight import find_wecom_app
 with timing.measure('chen_send', '激活与读剪贴板'):
- native,=NSRunningApplication.runningApplicationsWithBundleIdentifier_('com.tencent.WeWorkMac')
+ native=find_wecom_app()
  if NSWorkspace.sharedWorkspace().frontmostApplication().processIdentifier()!=native.processIdentifier():
   native.activateWithOptions_(2)
  p=subprocess.check_output(['pbpaste']).decode()

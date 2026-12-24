@@ -39,7 +39,7 @@ def run(script,*args,**extra):
         _, found, trace = output.partition(marker)
         print(f'{script} 失败（退出码 {exc.returncode}）', file=sys.stderr, flush=True)
         for line in output.splitlines():
-            if line.startswith((timing.TIMING_PREFIX,'未发送：','筛选步骤耗时 ','筛选读回 ','剪贴板更新耗时 ','跳转等待：','单聊耗时 ')):
+            if line.startswith((timing.TIMING_PREFIX,'未发送：','筛选步骤耗时 ','筛选读回 ','筛选字段快照','剪贴板更新耗时 ','跳转等待：','单聊耗时 ')):
                 print(line,file=sys.stderr,flush=True)
         if found:
             print(found + trace, file=sys.stderr, flush=True)
@@ -223,10 +223,12 @@ def send(value,lead,*,travel_template=''):
             print(line,flush=True)
     if ok: print('已核实发送',value,lead[:12],flush=True)
     return ok
-def run_batch(travel_template,*,crowds=(),today=False,urgency=(),limit=None,kinds=()):
+def run_batch(travel_template,*,crowds=(),today=False,urgency=(),limit=None,kinds=(),rail_index=None):
     global _timing_log_path, _batch_id, _batch_steps
     import fcntl
     from wecom.workbench_desktop.preflight import state_dir
+    if rail_index is not None:
+        os.environ['WORKBENCH_RAIL_INDEX'] = str(rail_index)
     state = state_dir()
     state.mkdir(parents=True, exist_ok=True)
     with (state/'workbench-run.lock').open('a') as lock:

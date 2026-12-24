@@ -64,9 +64,15 @@ def parse_timing_lines(output):
     return entries
 
 
-def append_record(path, record):
+MAX_LOG_BYTES = 5 * 1024 * 1024
+
+
+def append_record(path, record, *, max_bytes=MAX_LOG_BYTES):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    if max_bytes and path.exists() and path.stat().st_size >= max_bytes:
+        backup = path.with_name(path.name + '.1')
+        path.replace(backup)
     payload = {'ts': datetime.now(timezone.utc).isoformat(), **record}
     with path.open('a', encoding='utf-8') as stream:
         stream.write(json.dumps(payload, ensure_ascii=False) + '\n')

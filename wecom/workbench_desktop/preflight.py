@@ -13,13 +13,30 @@ def state_dir():
     return Path.home() / 'Library' / 'Caches' / 'wechat-autoreply'
 
 
+def find_wecom_app():
+    apps = NSRunningApplication.runningApplicationsWithBundleIdentifier_('com.tencent.WeWorkMac')
+    if len(apps) > 1:
+        def main_windows(a):
+            err, wins = AX.AXUIElementCopyAttributeValue(AX.AXUIElementCreateApplication(a.processIdentifier()), 'AXWindows', None)
+            if err or not wins:
+                return 0
+            return sum(1 for w in wins if AX.AXUIElementCopyAttributeValue(w, 'AXTitle', None)[1] == '企业微信')
+        titled = [a for a in apps if main_windows(a) > 0]
+        if titled:
+            apps = titled
+        else:
+            apps = [a for a in apps if not (res := AX.AXUIElementCopyAttributeValue(AX.AXUIElementCreateApplication(a.processIdentifier()), 'AXWindows', None))[0] and res[1]]
+    if len(apps) != 1:
+        detail = '、'.join(f'{a.processIdentifier()}:{a.localizedName()}' for a in apps) or '无'
+        raise RuntimeError(f'请打开并登录一个企业微信客户端（当前识别到 {len(apps)} 个：{detail}）。')
+    return apps[0]
+
+
 def check():
     if not AX.AXIsProcessTrusted():
         raise RuntimeError('请在系统设置 → 隐私与安全性 → 辅助功能中允许当前终端。')
-    apps = NSRunningApplication.runningApplicationsWithBundleIdentifier_('com.tencent.WeWorkMac')
-    if len(apps) != 1:
-        raise RuntimeError('请打开并登录一个企业微信客户端。')
-    app = AX.AXUIElementCreateApplication(apps[0].processIdentifier())
+    target = find_wecom_app()
+    app = AX.AXUIElementCreateApplication(target.processIdentifier())
     AX.AXUIElementSetMessagingTimeout(app, 3)
     error, windows = AX.AXUIElementCopyAttributeValue(app, 'AXWindows', None)
     if error or not windows:

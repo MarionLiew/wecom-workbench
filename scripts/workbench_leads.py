@@ -39,20 +39,26 @@ def main(argv=None):
     parser.add_argument('--urgency', nargs='+', choices=('常规', '紧急', '特急'), default=(), help='紧急程度，可多选；省略时不限制')
     parser.add_argument('--limit', type=int, default=None, help='本轮最多处理几条线索（含跳过），达到后返回列表并结束')
     parser.add_argument('--kind', nargs='+', choices=('生日祝福', '出行提醒', 'all'), default=(), help='指定线索类型，可多选（all 表示全部）；省略时先生日祝福再出行提醒')
+    parser.add_argument('--rail-index', type=int, default=None, help='左侧导航栏「工作台」图标下标（从 0 开始，默认 7）')
+    parser.add_argument('--template', default=None, help='出行提醒话术完整标题；省略时优先读配置文件，否则默认选第一条')
     args = parser.parse_args(argv)
     if args.limit is not None and args.limit < 1:
         parser.error('--limit 必须是大于等于 1 的整数')
+    travel_template = ''
     if args.send:
-        try:
-            travel_template = load_travel_template(args.config)
-        except (OSError, ValueError) as exc:
-            parser.error(f'无法使用话术配置 {args.config}：{exc}')
+        if args.template:
+            travel_template = args.template
+        elif args.config.exists():
+            try:
+                travel_template = load_travel_template(args.config)
+            except (OSError, ValueError) as exc:
+                parser.error(f'无法使用话术配置 {args.config}：{exc}')
     preflight()
     if not args.send:
         return
     from wecom.workbench_desktop.workbench_run import run_batch
 
-    run_batch(travel_template, crowds=tuple(args.crowd), today=args.today, urgency=tuple(args.urgency), limit=args.limit, kinds=tuple(args.kind))
+    run_batch(travel_template, crowds=tuple(args.crowd), today=args.today, urgency=tuple(args.urgency), limit=args.limit, kinds=tuple(args.kind), rail_index=args.rail_index)
 
 
 if __name__ == '__main__':

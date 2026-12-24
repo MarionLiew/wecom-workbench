@@ -7,7 +7,8 @@ from wecom.workbench_desktop.jump_dialog import confirm_ready
 from wecom.workbench_desktop.workbench_head_probe import app,attr,walk
 from wecom.workbench_leads import click_when_ready, wait_ready
 timing.log_startup('copy_jump')
-native, = NSRunningApplication.runningApplicationsWithBundleIdentifier_('com.tencent.WeWorkMac')
+from wecom.workbench_desktop.preflight import find_wecom_app
+native = find_wecom_app()
 pid = native.processIdentifier()
 
 def click_visible(button):

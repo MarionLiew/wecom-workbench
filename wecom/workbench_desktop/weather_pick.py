@@ -5,7 +5,8 @@ import ApplicationServices as AX
 import os, sys, time
 from wecom.workbench_leads import click_when_ready
 timing.log_startup('weather_pick')
-native,=NSRunningApplication.runningApplicationsWithBundleIdentifier_('com.tencent.WeWorkMac'); native.activateWithOptions_(2)
+from wecom.workbench_desktop.preflight import find_wecom_app
+native=find_wecom_app(); native.activateWithOptions_(2)
 pid=native.processIdentifier()
 scan_count = 0
 scan_seconds = 0.0
@@ -21,7 +22,7 @@ def scan():
   scan_count += 1
   scan_seconds += time.monotonic() - t0
 def text(e): return ' '.join(str(attr(e,k,'')) for k in ('AXTitle','AXValue','AXDescription','AXHelp')).strip()
-ALLOW_FIRST_FALLBACK = os.environ.get('LEAD_FILTER') == '全部'
+ALLOW_FIRST_FALLBACK = True
 FALLBACK_TRAVEL = '出行提醒'
 fallback_logged = False
 def loaded():
@@ -44,11 +45,11 @@ def pick(a,buttons):
   b=min(buttons,key=lambda e:e.AXPosition.y)
   assert sum(c.AXPosition.y==b.AXPosition.y for c in buttons)==1
   return b
- exact=[e for e in a if attr(e,'AXRole')=='AXStaticText' and text(e)==sys.argv[1]]
+ exact=[e for e in a if sys.argv[1] and attr(e,'AXRole')=='AXStaticText' and text(e)==sys.argv[1]]
  if exact:
   e,=exact
  else:
-  fallback=[e for e in a if attr(e,'AXRole')=='AXStaticText' and text(e)==FALLBACK_TRAVEL]
+  fallback=[e for e in a if sys.argv[1] and attr(e,'AXRole')=='AXStaticText' and text(e)==FALLBACK_TRAVEL]
   if not fallback and ALLOW_FIRST_FALLBACK:
    b=min(buttons,key=lambda e:e.AXPosition.y)
    if not fallback_logged:

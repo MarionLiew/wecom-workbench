@@ -101,7 +101,14 @@ def run(nodes, label, click, attr, walk):
         if not by_class(field(a,name),'btn-item') and not required:
             return
         for value in choices:
-            e = wait(lambda: chip(value), name+' '+value+'加载')
+            try:
+                e = wait(lambda: chip(value), name+' '+value+'加载')
+            except RuntimeError:
+                a_now = read()
+                items = [f"{attr(n,'AXRole','')}:{(attr(n,'AXValue','') or attr(n,'AXTitle','') or '')!r}:{classes(n)}"
+                         for n in field(a_now, name)][:15]
+                print(f'筛选字段快照：{name} -> {items}', flush=True)
+                raise
             active = value in wanted
             if ('active' in classes(e)) != active:
                 e.Press()
@@ -110,12 +117,57 @@ def run(nodes, label, click, attr, walk):
 
     for name, choices, wanted in required_chips(target):
         set_chips(name, choices, wanted)
-    crowds = tuple(f'{c}类人群' for c in settings.get('crowds',()))
-    urgency = tuple(settings.get('urgency',()))
+    if target == '出行提醒':
+        trip_btn = wait(lambda: one(buttons(read(), '航程性质')), '读航程性质')
+        if not label(trip_btn, '国内'):
+            trip_btn.Press()
+            def trip_option():
+                items = read()
+                direct = [e for e in items if attr(e, 'AXRole') == 'AXButton' and 'van-cell' in classes(e)
+                          and str(attr(e, 'AXTitle', '') or attr(e, 'AXValue', '')).strip().startswith('国内')]
+                return direct[0] if direct else None
+            try:
+                opt = wait(trip_option, '航程性质选项加载')
+            except RuntimeError:
+                a_now = read()
+                hits = [f"{attr(n,'AXRole','')}:{(attr(n,'AXValue','') or attr(n,'AXTitle','') or '')!r}:{classes(n)}"
+                        for n in a_now if any(k in str(attr(n,'AXValue','') or attr(n,'AXTitle','')) for k in ('国内','国际','地区','确定','取消'))][:20]
+                print(f'筛选字段快照：航程性质弹层 -> {hits}', flush=True)
+                raise
+            opt.Press()
+            def trip_confirm():
+                items = read()
+                btns = [e for e in items if attr(e, 'AXRole') in ('AXButton', 'AXStaticText') and label(e, '确认')
+                        and 'filter-form-submit' not in classes(e)]
+                return btns[0] if btns else None
+            try:
+                confirm_btn = wait(trip_confirm, '确认航程性质')
+            except RuntimeError:
+                a_now = read()
+                hits = [f"{attr(n,'AXRole','')}:{(attr(n,'AXValue','') or attr(n,'AXTitle','') or '')!r}:{classes(n)}"
+                        for n in a_now if any(k in str(attr(n,'AXValue','') or attr(n,'AXTitle','')) for k in ('确认','确定','完成','取消'))][:20]
+                print(f'筛选字段快照：航程性质确认 -> {hits}', flush=True)
+                raise
+            click(confirm_btn)
+            try:
+                wait(lambda: (e:=one(buttons(read(), '航程性质'))) is not None and label(e, '国内'), '读回航程性质')
+            except RuntimeError:
+                a_now = read()
+                hits = [f"{attr(n,'AXRole','')}:{(attr(n,'AXValue','') or attr(n,'AXTitle','') or '')!r}:{classes(n)}"
+                        for n in a_now if any(k in str(attr(n,'AXValue','') or attr(n,'AXTitle','')) for k in ('国内','国际','请选择','确定','取消'))][:20]
+                print(f'筛选字段快照：航程性质读回 -> {hits}', flush=True)
+                raise
+        print('筛选读回 航程性质=国内', flush=True)
+    if target == '生日祝福':
+        crowds = ()
+        urgency = ()
+    else:
+        crowds = tuple(f'{c}类人群' for c in settings.get('crowds',()))
+        urgency = tuple(settings.get('urgency',()))
     set_chips('人群类别',tuple(f'{c}类人群' for c in 'ABCDE'),crowds,required=bool(crowds))
     set_chips('紧急程度',('常规','紧急','特急'),urgency,required=bool(urgency))
 
-    if settings.get('today'):
+    if settings.get('today') and target != '生日祝福':
         def date_fields():
             return sorted(by_class(field(read(),'线索生成时间'),'date-button'),key=lambda e:attr(e,'AXPosition').x)
         pair = wait(lambda: (p if len(p:=date_fields())==2 else None), '加载生成时间左右框')

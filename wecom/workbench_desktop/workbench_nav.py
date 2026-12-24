@@ -11,7 +11,8 @@ stage = {'back': 'nav_back', 'head': 'nav_head', 'filter': 'nav_filter'}.get(sys
 timing.log_startup(stage)
 
 app = atomacos.getAppRefByBundleId('com.tencent.WeWorkMac')
-native, = NSRunningApplication.runningApplicationsWithBundleIdentifier_('com.tencent.WeWorkMac')
+from wecom.workbench_desktop.preflight import find_wecom_app
+native = find_wecom_app()
 pid = native.processIdentifier()
 def nodes():
     return list(walk(app.AXWindows[0]))
@@ -86,18 +87,37 @@ def find_left_rail(root):
             return None
         rr = [r for r in children(t) if role(r, 'AXRow')]
         cells = [c for r in rr for c in children(r) if role(c, 'AXCell') and {'AXButton', 'AXImage'} <= {attr(q, 'AXRole') for q in children(c)}]
-        return cells if len(cells) == 12 else None
+        return cells if len(cells) >= 6 else None
     table = find_shallow(root, children, lambda n: rail_cells(n) is not None)
     return rail_cells(table) if table is not None else None
+
+def find_workbench_cell(rail):
+    labels_summary = []
+    for idx, cell in enumerate(rail):
+        texts = []
+        for n in walk(cell):
+            for k in ('AXTitle', 'AXValue', 'AXDescription', 'AXHelp'):
+                v = str(attr(n, k, '')).strip()
+                if v and v not in texts:
+                    texts.append(v)
+        labels_summary.append(f'{idx}:{"/".join(texts) or "-"}')
+        if any('工作台' in t for t in texts):
+            timing.log(stage, '命中工作台图标', 0.0, f'idx={idx}')
+            return cell
+    import os
+    fallback_idx = int(os.environ.get('WORKBENCH_RAIL_INDEX', '7'))
+    timing.log(stage, '侧边栏未见工作台文字', 0.0, f'使用下标={fallback_idx}；' + ', '.join(labels_summary))
+    return rail[fallback_idx] if 0 <= fallback_idx < len(rail) else rail[-1]
 
 def switch_to_workbench():
     with timing.measure(stage, '查找左侧导航栏'):
         rail = find_left_rail(app.AXWindows[0])
         if rail is None:
             raise RuntimeError('未找到左侧导航栏')
+        target_cell = find_workbench_cell(rail)
         print('nav geometry', [tuple(round(v) for v in box(c)) for c in rail], flush=True)
     with timing.measure(stage, '点击工作台图标'):
-        click(rail[7])
+        click(target_cell)
     wb_polls = 0
     def workbench():
         nonlocal wb_polls
